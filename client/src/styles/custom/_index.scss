@@ -1288,14 +1288,34 @@ a {
   text-transform: uppercase;
 }
 
-.ambassade-footer__social a,
-.ambassade-footer__social span {
+.ambassade-footer__networks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.ambassade-footer__social a {
   display: inline-flex;
   width: 46px;
   height: 46px;
   align-items: center;
   justify-content: center;
   border: 1px solid rgba(184, 97, 53, 0.8);
+}
+
+.ambassade-footer__social .ambassade-footer__review {
+  width: auto;
+  padding: 0 14px;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  text-align: center;
+}
+
+.ambassade-footer__social a:hover,
+.ambassade-footer__social a:focus-visible {
+  background: var(--color-copper-dark);
 }
 
 .ambassade-footer__hours strong,
@@ -2868,6 +2888,7 @@ a {
 .ambassade-customer-form > h3,
 .ambassade-booking-confirmation h3 { margin-bottom: 35px; color: var(--color-copper-dark); font-size: 36px; }
 .ambassade-customer-form__grid { display: grid; grid-template-columns: 1fr 1fr; gap: 25px 30px; }
+.ambassade-customer-form > .ambassade-booking-field { display: block; margin-top: 25px; }
 .ambassade-booking-field span,
 .ambassade-customer-form__message span { display: block; margin-bottom: 9px; font-size: 10px; font-weight: 600; text-transform: uppercase; }
 .ambassade-booking-field input { width: 100%; min-height: 44px; border: 0; border-bottom: 1px solid rgba(39,37,33,.35); border-radius: 0; background: transparent; font-size: 16px; outline: none; }

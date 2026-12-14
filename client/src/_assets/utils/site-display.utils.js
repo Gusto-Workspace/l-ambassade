@@ -1,4 +1,4 @@
-import { getVisibleNews } from "./news.utils";
+import { getVisibleNews } from "./news.utils.js";
 
 const RESTAURANT_DISPLAY_NAME = "L’Ambassade";
 
@@ -157,48 +157,28 @@ export function getNewsPreviewItems(restaurantData, limit = 3) {
   return getVisibleNews(restaurantData).slice(0, limit);
 }
 
-function normalizeExternalHref(value) {
-  const href = normalizeText(value);
-
-  if (!href) {
-    return "";
-  }
-
-  if (/^(https?:)?\/\//i.test(href) || href.startsWith("mailto:")) {
-    return href;
-  }
-
-  return `https://${href}`;
-}
+const networks = [
+  ["facebook", "Facebook", ["facebook.com", "fb.com", "fb.me"]],
+  ["instagram", "Instagram", ["instagram.com"]],
+  ["twitter", "X (Twitter)", ["twitter.com", "x.com"]],
+  ["tiktok", "TikTok", ["tiktok.com"]],
+  ["youtube", "YouTube", ["youtube.com", "youtu.be"]],
+  ["linkedIn", "LinkedIn", ["linkedin.com", "lnkd.in"]],
+];
 
 export function getSocialLinks(restaurantData) {
-  const socialMedia = restaurantData?.social_media || {};
-
-  return [
-    {
-      label: "Facebook",
-      href: normalizeExternalHref(socialMedia?.facebook),
-      icon: "facebook",
-    },
-    {
-      label: "Instagram",
-      href: normalizeExternalHref(socialMedia?.instagram),
-      icon: "instagram",
-    },
-    {
-      label: "TikTok",
-      href: normalizeExternalHref(socialMedia?.tiktok),
-      icon: "tiktok",
-    },
-    {
-      label: "YouTube",
-      href: normalizeExternalHref(socialMedia?.youtube),
-      icon: "youtube",
-    },
-    {
-      label: "LinkedIn",
-      href: normalizeExternalHref(socialMedia?.linkedIn),
-      icon: "linkedin",
-    },
-  ].filter((item) => item.href);
+  const links = [];
+  for (const [key,label,domains] of networks) {
+    const value = normalizeText(restaurantData?.social_media?.[key]);
+    if (!value || /\s/.test(value)) continue;
+    try {
+      const url = new URL(/^https?:\/\//i.test(value) ? value : "https://" + value.replace(/^\/\//,""));
+      if (url.username || url.password || !domains.some(domain =>
+        url.hostname === domain || url.hostname.endsWith("." + domain))) continue;
+      links.push({label, href:url.href, icon:key.toLowerCase()});
+    } catch {
+      // Un lien invalide ne doit pas masquer les autres réseaux.
+    }
+  }
+  return links;
 }

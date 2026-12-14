@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useContext } from "react";
-import { Instagram } from "lucide-react";
+import { Facebook, Instagram, Linkedin, Youtube, Twitter, Music2 } from "lucide-react";
 import { GlobalContext } from "@/contexts/global.context";
 import { getSocialLinks } from "@/_assets/utils/site-display.utils";
 import { hasGiftCardShop } from "@/_assets/utils/gift-cards.utils";
@@ -12,12 +12,13 @@ import {
   groupContactSchedules,
 } from "@/_assets/utils/contact.utils";
 
+const icons = { facebook:Facebook, instagram:Instagram, linkedin:Linkedin, youtube:Youtube, twitter:Twitter, tiktok:Music2 };
+const reviewUrl = "https://search.google.com/local/writereview?placeid=ChIJYQ2tZVENrBIRQkA-2eSBYCo";
+
 export default function FooterComponent() {
   const { restaurantContext } = useContext(GlobalContext);
   const restaurantData = restaurantContext?.restaurantData;
-  const instagram = getSocialLinks(restaurantData).find(
-    (item) => item.icon === "instagram" && item.href,
-  );
+  const socialLinks = getSocialLinks(restaurantData);
   const address = buildContactInfos(restaurantData).find((item) => item.key === "address");
   const scheduleGroups = groupContactSchedules(buildContactSchedules(restaurantData));
 
@@ -54,16 +55,18 @@ export default function FooterComponent() {
         </nav>
 
         <div className="ambassade-footer__social">
-          <p>Suivez-nous</p>
-          {instagram ? (
-            <a href={instagram.href} target="_blank" rel="noreferrer" aria-label="Instagram">
-              <Instagram size={22} strokeWidth={1.5} />
-            </a>
-          ) : (
-            <span aria-label="Instagram">
-              <Instagram size={22} strokeWidth={1.5} />
-            </span>
-          )}
+          {socialLinks.length > 0 && <>
+            <p>Suivez-nous</p>
+            <div className="ambassade-footer__networks">
+              {socialLinks.map(({icon, href, label}) => {
+                const Icon = icons[icon];
+                return <a key={icon} href={href} target="_blank" rel="noopener noreferrer" aria-label={label}>
+                  <Icon size={22} strokeWidth={1.5} aria-hidden="true" />
+                </a>;
+              })}
+            </div>
+          </>}
+          <a className="ambassade-footer__review" href={reviewUrl} target="_blank" rel="noopener noreferrer">Laisser un avis</a>
         </div>
 
         <div className="ambassade-footer__hours">

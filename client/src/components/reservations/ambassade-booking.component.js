@@ -13,7 +13,7 @@ import {
 } from "@/utils/reservations";
 import { StarOrnament } from "@/components/home/ornament.home.component";
 
-const emptyCustomer = { firstName: "", lastName: "", email: "", phone: "", commentary: "" };
+const emptyCustomer = { firstName: "", lastName: "", companyName: "", email: "", phone: "", commentary: "" };
 const pendingBankHoldStorageKey = "gm_pending_bank_hold";
 
 export default function AmbassadeBookingComponent({ apiBaseUrl, restaurant, dataLoading }) {
@@ -221,6 +221,7 @@ export default function AmbassadeBookingComponent({ apiBaseUrl, restaurant, data
           numberOfGuests: String(guests),
           customerFirstName: customer.firstName.trim(),
           customerLastName: customer.lastName.trim(),
+          customerCompanyName: customer.companyName?.trim() || undefined,
           customerEmail: customer.email.trim(),
           customerPhone: customer.phone.trim(),
           commentary: customer.commentary,
@@ -314,6 +315,15 @@ export default function AmbassadeBookingComponent({ apiBaseUrl, restaurant, data
           {step === 2 ? <form className="ambassade-customer-form" onSubmit={submitReservation}>
             <h3 className="ambassade-display">Vos informations</h3>
             <div className="ambassade-customer-form__grid"><BookingField label="Prénom *" name="firstName" value={customer.firstName} onChange={updateCustomer} /><BookingField label="Nom *" name="lastName" value={customer.lastName} onChange={updateCustomer} /><BookingField label="E-mail *" name="email" type="email" value={customer.email} onChange={updateCustomer} /><BookingField label="Téléphone *" name="phone" type="tel" value={customer.phone} onChange={updateCustomer} /></div>
+            <BookingField
+              label="Si professionnel, raison sociale"
+              name="companyName"
+              autoComplete="organization"
+              maxLength={160}
+              required={false}
+              value={customer.companyName || ""}
+              onChange={updateCustomer}
+            />
             <label className="ambassade-customer-form__message"><span>Demande particulière</span><textarea name="commentary" value={customer.commentary} onChange={updateCustomer} rows="4" placeholder="Allergie, accessibilité, anniversaire…" /></label>
             {error ? <p className="ambassade-booking__error">{error}</p> : null}
             <div className="ambassade-customer-form__actions"><button type="button" onClick={() => setStep(1)}>Modifier le créneau</button><button type="submit" disabled={submitting}>{submitting ? "Envoi…" : "Confirmer la réservation"}</button></div>

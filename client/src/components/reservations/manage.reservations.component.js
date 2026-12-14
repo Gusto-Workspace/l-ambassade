@@ -152,6 +152,13 @@ export default function ManageReservationsComponent({ reservationId, manageToken
           fallbackMessage: "Impossible de modifier la réservation.",
         }));
       }
+      if (payload.requiresAction) {
+        if (payload.reservation?._id !== reservationId || payload.reservation.status !== "AwaitingBankHold") {
+          throw new Error("Impossible de vérifier la demande de validation bancaire. Contactez le restaurant.");
+        }
+        window.location.assign(`/reservations/${encodeURIComponent(reservationId)}/bank-hold`);
+        return;
+      }
       setReservation(payload.reservation || reservation);
       setManagement(payload.management || null);
       setIsEditing(false);
