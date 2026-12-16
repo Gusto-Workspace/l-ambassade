@@ -2,14 +2,6 @@ import Image from "@/components/_shared/static-photo/static-photo.component";
 import RevealOnScrollComponent from "../_shared/motion/reveal-on-scroll.component";
 import EditorialHeadingComponent from "../_shared/editorial-heading/editorial-heading.component";
 import { getVisibleDishCategories } from "@/_assets/utils/site-display.utils";
-import {
-  buildMenuBlocks,
-  getMenuPriceLabel,
-  getMenuTitle,
-  getVisibleMenus,
-  isMenuBlankLine,
-  isMenuSeparatorLabel,
-} from "@/_assets/utils/menu-display.utils";
 
 function buildPrintDishGroups(items) {
   if (items.length <= 3) return [items];
@@ -136,66 +128,73 @@ function CategoryBlock({ block, index }) {
   );
 }
 
-function MenuOffer({ menu, index }) {
-  const blocks = buildMenuBlocks(menu);
-  const price = getMenuPriceLabel(menu);
+function OfferDish({ dish }) {
+  return (
+    <div data-print-dish>
+      {dish.separatorBefore && (
+        <p className="ambassade-menu-offer__separator">{dish.separatorBefore}</p>
+      )}
+      <p className="whitespace-pre-line">
+        {dish.name}{dish.supplement && <small> (+{dish.supplement})</small>}
+        {dish.description && (
+          <span className="block text-[0.85em] opacity-60">{dish.description}</span>
+        )}
+      </p>
+    </div>
+  );
+}
 
+function MenuOffer({ menu, index }) {
   return (
     <RevealOnScrollComponent
       variant="up"
       delay={index * 80}
       className="ambassade-menu-offer"
     >
-      <div className="ambassade-menu-offer__heading" data-print-title-price-row>
-        <div data-print-title>
-          <MenuTitle>{getMenuTitle(menu, index)}</MenuTitle>
+      <header className="ambassade-menu-offer__lead">
+        <div className="ambassade-menu-offer__heading" data-print-title-price-row>
+          <div data-print-title>
+            <MenuTitle>{menu.title}</MenuTitle>
+          </div>
+          {menu.price && <strong data-print-price>{menu.price}</strong>}
         </div>
-        {price ? <strong data-print-price>{price}</strong> : null}
-      </div>
-      {menu.description ? (
-        <p className="ambassade-menu-intro">{menu.description}</p>
-      ) : null}
-      <div className="ambassade-menu-offer__blocks">
-        {blocks.map((block) => (
-          <section key={block.id} className="ambassade-menu-offer__block">
-            <div className="ambassade-menu-offer__block-heading">
-              {block.title ? <h3>{block.title}</h3> : null}
-              {block.price ? <strong>{block.price}</strong> : null}
-            </div>
-            {(block.lines || []).map((line, lineIndex) =>
-              isMenuBlankLine(line) ? (
-                <div key={`${block.id}-blank-${lineIndex}`} className="h-3" />
-              ) : isMenuSeparatorLabel(line) ? (
-                <p
-                  key={`${block.id}-separator-${lineIndex}`}
-                  className="ambassade-menu-offer__separator"
-                >
-                  {line}
-                </p>
-              ) : (
-                <p key={`${block.id}-line-${lineIndex}`}>
-                  {line?.name || line}
-                  {line?.description ? (
-                    <span className="block text-[0.85em] opacity-60">{line.description}</span>
-                  ) : null}
-                </p>
-              ),
-            )}
-          </section>
-        ))}
-      </div>
+        {menu.description && (
+          <p className="ambassade-menu-intro whitespace-pre-line">{menu.description}</p>
+        )}
+      </header>
+      {menu.blocks.length > 0 && (
+        <div className="ambassade-menu-offer__blocks">
+          {menu.blocks.map(({ id, title, description, price, dishes }) => (
+            <section key={id} className="ambassade-menu-offer__block">
+              <div data-print-category-first-chunk>
+                <div className="ambassade-menu-offer__block-heading">
+                  <h3 className="whitespace-pre-line">{title}</h3>
+                  {price && <strong>{price}</strong>}
+                </div>
+                {description && <p className="whitespace-pre-line">{description}</p>}
+                {dishes[0] && <OfferDish dish={dishes[0]} />}
+              </div>
+              {dishes.slice(1).map((dish) => (
+                <OfferDish key={dish.id} dish={dish} />
+              ))}
+            </section>
+          ))}
+        </div>
+      )}
     </RevealOnScrollComponent>
   );
 }
 
 export default function ListMenusComponent({
   restaurantData,
+  menus,
+  menusLoading,
+  menusError,
   printMode = false,
 }) {
   const categories = getVisibleDishCategories(restaurantData);
   const categoryBlocks = buildCategoryBlocks(categories);
   const [firstRow = [], ...remainingRows] = buildRows(categoryBlocks);
-  const menus = getVisibleMenus(restaurantData);
   const navigationItems = [
     ...categoryBlocks.map((block) => ({ id: block.id, label: block.title })),
     ...(menus.length > 0 ? [{ id: "menus", label: "Menus" }] : []),
@@ -281,14 +280,19 @@ export default function ListMenusComponent({
             </div>
             <div className="ambassade-menu-offers">
               {menus.map((menu, index) => (
-                <MenuOffer key={menu._id || index} menu={menu} index={index} />
+                <MenuOffer key={menu.id} menu={menu} index={index} />
               ))}
             </div>
           </div>
         </div>
       ) : null}
 
-      {!categoryBlocks.length && !menus.length ? (
+      {menusError ? (
+        <p className="ambassade-menu-note" role="status">
+          Les menus sont temporairement indisponibles.
+        </p>
+      ) : null}
+      {!categoryBlocks.length && !menus.length && !menusLoading && !menusError ? (
         <div className="ambassade-menu-shell">
           <div className="ambassade-menu-content">
             <p className="ambassade-menu-note">
@@ -296,12 +300,12 @@ export default function ListMenusComponent({
             </p>
           </div>
         </div>
-      ) : (
+      ) : categoryBlocks.length > 0 || menus.length > 0 ? (
         <p className="ambassade-menu-note">
           La carte évolue selon les saisons et les arrivages. La liste des
           allergènes est disponible sur simple demande.
         </p>
-      )}
+      ) : null}
     </section>
   );
 }

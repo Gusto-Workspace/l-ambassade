@@ -161,6 +161,28 @@
   }
 }
 @media print {
+  .gusto-print-mode .ambassade-menu-shell--menus {
+    margin-bottom: 0;
+  }
+  .gusto-print-mode .ambassade-menu-offers {
+    gap: 24px;
+  }
+  .gusto-print-mode .ambassade-menu-note {
+    margin-top: 12px;
+    break-before: avoid;
+  }
+  .gusto-print-mode .ambassade-menu-offer__blocks {
+    display: block;
+  }
+  .gusto-print-mode .ambassade-menu-offer__block + .ambassade-menu-offer__block {
+    margin-top: 16px;
+  }
+  .gusto-print-mode .ambassade-menu-offer__lead {
+    break-inside: avoid;
+  }
+  .gusto-print-mode .ambassade-menu-offer__lead:not(:only-child) {
+    break-after: avoid;
+  }
   html,
   body {
     width: 100%;

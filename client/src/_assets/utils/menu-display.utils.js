@@ -1,203 +1,66 @@
-const MENU_BLANK_LINE_TOKEN = "__MENU_BLANK_LINE__";
+const euros = new Intl.NumberFormat("fr-FR", {
+  style: "currency",
+  currency: "EUR",
+});
 
-function toFiniteNumber(value) {
-  const numericValue = Number(value);
-
-  return Number.isFinite(numericValue) ? numericValue : null;
+function formatAmount(amount) {
+  if (!Number.isSafeInteger(amount) || amount < 0) return "";
+  const minor = BigInt(amount);
+  return euros.formatToParts(minor / 100n).map(({ type, value }) =>
+    type === "fraction" ? String(minor % 100n).padStart(2, "0") : value,
+  ).join("");
 }
 
-export function formatMenuPrice(value) {
-  const numericValue = toFiniteNumber(value);
+export async function fetchPublicMenus(apiUrl, restaurantId, signal) {
+  const base = apiUrl.replace(/\/+$/, "");
+  const url = `${base}/public/restaurants/${encodeURIComponent(restaurantId)}/menus`;
+  const response = await fetch(url, { signal, cache: "no-store" });
+  if (!response.ok) throw new Error(`Menus indisponibles (HTTP ${response.status})`);
 
-  if (numericValue === null || numericValue <= 0) {
-    return "";
+  const payload = await response.json();
+  if (payload?.contractVersion !== 2 || payload.amountUnit !== "cent" || !Array.isArray(payload.menus)) {
+    throw new Error("Réponse des menus invalide");
   }
 
-  return `${numericValue.toFixed(2).replace(".", ",")} €`;
+  return payload.menus;
 }
 
-export function splitMenuText(value) {
-  if (!String(value || "").trim()) {
-    return [];
-  }
+export function buildMenuOffer({ id, name, description, pricing, categories }, index) {
+  const formulas = pricing.kind === "formulas" ? pricing.formulas : [];
+  const formulaCategoryIds = new Set(formulas.flatMap((formula) => formula.categoryIds));
 
-  return String(value || "")
-    .split(/\r?\n/)
-    .map((line) => {
-      const trimmedLine = line.trim();
-      return trimmedLine || MENU_BLANK_LINE_TOKEN;
-    });
-}
-
-export function isMenuBlankLine(value) {
-  return String(value || "") === MENU_BLANK_LINE_TOKEN;
-}
-
-export function isMenuSeparatorLabel(value) {
-  const normalizedValue = String(value || "")
-    .trim()
-    .toLowerCase();
-
-  return normalizedValue === "ou" || normalizedValue === "et";
-}
-
-export function getVisibleMenus(restaurantData) {
-  return (restaurantData?.menus || []).filter(
-    (menu) => menu?.visible !== false,
+  // Même règle que dans l’aperçu Menus V2 du Dashboard.
+  const composition = categories.filter((category) =>
+    !formulaCategoryIds.has(category._id) || category.dishes.length > 0 || category.description?.trim(),
   );
-}
 
-export function getPrimaryMenu(restaurantData) {
-  return getVisibleMenus(restaurantData)[0] || null;
-}
-
-export function getSecondaryMenus(restaurantData) {
-  return getVisibleMenus(restaurantData).slice(1);
-}
-
-export function getMenuTitle(menu, index = 0) {
-  return String(menu?.name || "").trim() || `Menu ${index + 1}`;
-}
-
-export function getMenuPriceLabel(menu) {
-  const directPrice = toFiniteNumber(menu?.price);
-
-  if (directPrice !== null && directPrice > 0) {
-    return formatMenuPrice(directPrice);
-  }
-
-  const combinationPrices = (menu?.combinations || [])
-    .map((combination) => toFiniteNumber(combination?.price))
-    .filter((price) => price !== null && price > 0);
-
-  if (!combinationPrices.length) {
-    return "";
-  }
-
-  const uniquePrices = [
-    ...new Set(combinationPrices.map((price) => price.toFixed(2))),
-  ];
-
-  if (uniquePrices.length === 1) {
-    return formatMenuPrice(combinationPrices[0]);
-  }
-
-  return "";
-}
-
-const singularCategoryLabels = {
-  entrées: "Entrée",
-  entrees: "Entrée",
-  plats: "Plat",
-  desserts: "Dessert",
-  boissons: "Boisson",
-  vins: "Vin",
-  cocktails: "Cocktail",
-  menus: "Menu",
-  formules: "Formule",
-};
-
-function getSingularCategoryLabel(value) {
-  const label = String(value || "").trim();
-
-  if (!label) {
-    return "";
-  }
-
-  const normalizedLabel = label.toLowerCase();
-
-  if (singularCategoryLabels[normalizedLabel]) {
-    return singularCategoryLabels[normalizedLabel];
-  }
-
-  if (
-    !label.includes(" ") &&
-    normalizedLabel.endsWith("s") &&
-    normalizedLabel.length > 2 &&
-    !/(as|is|os|us|ss)$/.test(normalizedLabel)
-  ) {
-    return label.slice(0, -1);
-  }
-
-  return label;
-}
-
-function getMenuDishLine(dish) {
-  const name = String(dish?.name || dish || "").trim();
-  const description = String(dish?.description || "").trim();
-  return name ? (description ? { name, description } : name) : null;
-}
-
-function buildCustomGroupLines(group) {
-  const dishes = Array.isArray(group?.dishes) ? group.dishes : [];
-  const relations = Array.isArray(group?.relations) ? group.relations : [];
-
-  return dishes.reduce((lines, dish, index) => {
-    const dishLine = getMenuDishLine(dish);
-
-    if (dishLine) {
-      lines.push(dishLine);
-    }
-
-    if (index < dishes.length - 1) {
-      lines.push(relations[index] === "and" ? "Et" : "Ou");
-    }
-
-    return lines;
-  }, []);
-}
-
-function buildFixedBlocks(menu) {
-  return (menu?.combinations || []).map((combination, index) => ({
-    id: combination?._id || `${menu?._id || "menu"}-combination-${index}`,
-    title:
-      (combination?.categories || [])
-        .map((category) => getSingularCategoryLabel(category))
-        .filter(Boolean)
-        .join(" + ") || `Option ${index + 1}`,
-    price: formatMenuPrice(combination?.price),
-    lines: splitMenuText(combination?.description),
-  }));
-}
-
-function buildCustomBlocks(menu) {
-  const customGroups = Array.isArray(menu?.customGroups)
-    ? menu.customGroups
-    : [];
-
-  if (customGroups.length > 0) {
-    return customGroups
-      .map((group, index) => ({
-        id: `${menu?._id || "menu"}-group-${index}`,
-        title: String(group?.categoryName || "").trim() || `Choix ${index + 1}`,
-        lines: buildCustomGroupLines(group),
-      }))
-      .filter((group) => group.title);
-  }
-
-  const fallbackLines = (menu?.dishes || [])
-    .map(getMenuDishLine)
-    .filter(Boolean);
-
-  if (!fallbackLines.length) {
-    return [];
-  }
-
-  return [
-    {
-      id: `${menu?._id || "menu"}-selection`,
-      title: "Sélection",
-      lines: fallbackLines,
-    },
-  ];
-}
-
-export function buildMenuBlocks(menu) {
-  if (!menu) {
-    return [];
-  }
-
-  return menu?.type === "custom"
-    ? buildCustomBlocks(menu)
-    : buildFixedBlocks(menu);
+  return {
+    id,
+    title: name?.trim() || `Menu ${index + 1}`,
+    description,
+    kind: pricing.kind,
+    price: pricing.kind === "single" ? formatAmount(pricing.amountMinor) : "",
+    blocks: [
+      ...formulas.map((formula) => ({
+        id: formula._id,
+        title: formula.displayName,
+        description: formula.description,
+        price: formatAmount(formula.amountMinor),
+        dishes: [],
+      })),
+      ...composition.map((category) => ({
+        id: category._id,
+        title: category.name,
+        description: category.description,
+        dishes: category.dishes.map((dish, dishIndex) => ({
+          id: dish._id,
+          name: dish.name,
+          description: dish.description,
+          supplement: formatAmount(dish.supplementMinor),
+          // Le séparateur accompagne le plat suivant en cas de saut de page.
+          separatorBefore: dishIndex === 0 ? "" : category.dishes[dishIndex - 1].separatorAfter === "and" ? "et" : "ou",
+        })),
+      })),
+    ],
+  };
 }

@@ -127,10 +127,11 @@
 .ambassade-menu-offer__heading > strong { color:var(--color-copper-dark); font-family:var(--font-bodoni-moda),Didot,serif; font-size:24px; white-space:nowrap; }
 .ambassade-menu-offer__blocks { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:26px 44px; margin-top:28px; }
 .ambassade-menu-offer__block { border-top:1px solid rgba(145,70,39,.18); padding-top:18px; }
-.ambassade-menu-offer__block-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:20px; margin-bottom:10px; }
+.ambassade-menu-offer__block-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:20px; }
+.ambassade-menu-offer__block-heading:not(:last-child) { margin-bottom:10px; }
 .ambassade-menu-offer__block-heading h3 { font-family:var(--font-bodoni-moda),Didot,serif; font-size:19px; }
 .ambassade-menu-offer__block-heading strong { color:var(--color-copper-dark); white-space:nowrap; }
-.ambassade-menu-offer__block > p { color:var(--color-muted); font-size:14px; line-height:1.65; }
+.ambassade-menu-offer__block p { color:var(--color-muted); font-size:14px; line-height:1.65; }
 .ambassade-menu-offer__separator { color:var(--color-copper-dark)!important; font-size:11px!important; font-weight:600; letter-spacing:.14em; text-transform:uppercase; }
 
 /* Actualités */
