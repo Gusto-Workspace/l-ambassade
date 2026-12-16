@@ -144,7 +144,7 @@ function OfferDish({ dish }) {
   );
 }
 
-function MenuOffer({ menu, index }) {
+function MenuOffer({ menu, index, printMode }) {
   return (
     <RevealOnScrollComponent
       variant="up"
@@ -165,7 +165,7 @@ function MenuOffer({ menu, index }) {
       {menu.blocks.length > 0 && (
         <div className="ambassade-menu-offer__blocks">
           {menu.blocks.map(({ id, title, description, price, dishes }) => (
-            <section key={id} className="ambassade-menu-offer__block">
+            <section key={id} className={`ambassade-menu-offer__block${price && !printMode ? " ambassade-menu-offer__block--formula" : ""}`}>
               <div data-print-category-first-chunk>
                 <div className="ambassade-menu-offer__block-heading">
                   <h3 className="whitespace-pre-line">{title}</h3>
@@ -280,7 +280,7 @@ export default function ListMenusComponent({
             </div>
             <div className="ambassade-menu-offers">
               {menus.map((menu, index) => (
-                <MenuOffer key={menu.id} menu={menu} index={index} />
+                <MenuOffer key={menu.id} menu={menu} index={index} printMode={printMode} />
               ))}
             </div>
           </div>
