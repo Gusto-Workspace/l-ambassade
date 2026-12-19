@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/router";
 import Calendar from "react-calendar";
 import "react-calendar/dist/Calendar.css";
@@ -38,28 +38,40 @@ export default function AmbassadeBookingComponent({ apiBaseUrl, restaurant, data
   const [cancelingPendingBankHold, setCancelingPendingBankHold] = useState(false);
   const [pendingBankHoldError, setPendingBankHoldError] = useState("");
 
+  const availabilityRequest = useRef(null);
+  const [availabilityError, setAvailabilityError] = useState(false);
   const loadReservations = useCallback(async () => {
+    availabilityRequest.current?.abort();
+    const request = new AbortController();
+    availabilityRequest.current = request;
     if (!apiBaseUrl || !restaurant?._id) return;
     setLoadingSlots(true);
+    setAvailabilityError(false);
     try {
       const dateKey = formatReservationDateForApi(date);
       const query = new URLSearchParams({ from: dateKey, to: dateKey });
-      const response = await fetch(`${apiBaseUrl}/public/restaurants/${restaurant._id}/reservations?${query.toString()}`);
-      const payload = await response.json().catch(() => ({}));
+      const response = await fetch(`${apiBaseUrl}/public/restaurants/${restaurant._id}/reservations?${query.toString()}`, { signal: request.signal });
+      const payload = await response.json();
+      if (request.signal.aborted) return;
       if (!response.ok) throw new Error("availability");
       setReservations(Array.isArray(payload.reservations) ? payload.reservations : []);
       setSlotCoverUsage(Array.isArray(payload.slotCoverUsage) ? payload.slotCoverUsage : []);
       setServiceCoverUsage(Array.isArray(payload.serviceCoverUsage) ? payload.serviceCoverUsage : []);
     } catch {
+      if (request.signal.aborted) return;
+      setAvailabilityError(true);
       setReservations([]);
       setSlotCoverUsage([]);
       setServiceCoverUsage([]);
     } finally {
-      setLoadingSlots(false);
+      if (!request.signal.aborted) setLoadingSlots(false);
     }
   }, [apiBaseUrl, date, restaurant?._id]);
 
-  useEffect(() => { loadReservations(); }, [loadReservations]);
+  useEffect(() => {
+    loadReservations();
+    return () => availabilityRequest.current?.abort();
+  }, [loadReservations]);
 
   useEffect(() => {
     if (!apiBaseUrl || !restaurant?._id) return;
@@ -150,7 +162,7 @@ export default function AmbassadeBookingComponent({ apiBaseUrl, restaurant, data
   }, [apiBaseUrl, handledReturn, router.isReady, router.query.bankHold, router.query.confirmation]);
 
   const timeOptions = useMemo(() => {
-    if (!restaurant?._id) return [];
+    if (!restaurant?._id || availabilityError) return [];
     return getReservationTimeOptions({
       reservationDate: date,
       numberOfGuests: String(guests),
@@ -159,7 +171,7 @@ export default function AmbassadeBookingComponent({ apiBaseUrl, restaurant, data
       slotCoverUsage,
       serviceCoverUsage,
     });
-  }, [date, guests, restaurant, reservations, slotCoverUsage, serviceCoverUsage]);
+  }, [availabilityError, date, guests, restaurant, reservations, slotCoverUsage, serviceCoverUsage]);
 
   const visibleTimes = timeOptions.filter((option) => {
     return getServiceBucketFromTime(option.time) === meal;
@@ -231,6 +243,13 @@ export default function AmbassadeBookingComponent({ apiBaseUrl, restaurant, data
         }),
       });
       const payload = await response.json().catch(() => ({}));
+      if (response.status === 409 && !isWaitlist && payload.code !== "DAY_LOCK_LOST") {
+        setTime("");
+        setStep(1);
+        setError("Cet horaire n’est plus disponible. Veuillez choisir un autre horaire.");
+        await loadReservations();
+        return;
+      }
       if (!response.ok) throw new Error(payload.message || "La réservation n’a pas pu être enregistrée.");
       if (payload.requiresAction && payload.redirectUrl) {
         localStorage.setItem("gm_pending_bank_hold", JSON.stringify({
@@ -307,7 +326,7 @@ export default function AmbassadeBookingComponent({ apiBaseUrl, restaurant, data
             </div>
             <div className="ambassade-calendar"><label>Choisissez une date</label><Calendar value={date} onChange={(value) => { setDate(value); setTime(""); }} minDate={new Date()} locale="fr-FR" tileDisabled={({ date: tileDate, view }) => view === "month" && isReservationDateClosed({ reservationDate: tileDate, restaurant })} /></div>
             <div className="ambassade-meal-toggle"><button type="button" className={meal === "lunch" ? "is-active" : ""} onClick={() => { setMeal("lunch"); setTime(""); }}>Déjeuner</button><button type="button" className={meal === "dinner" ? "is-active" : ""} onClick={() => { setMeal("dinner"); setTime(""); }}>Dîner</button></div>
-            <div className="ambassade-time-picker"><label>Horaires disponibles</label><div>{loadingSlots ? <Loader2 className="animate-spin" /> : visibleTimes.length ? visibleTimes.map((option) => <button key={option.time} type="button" className={time === option.time ? "is-active" : ""} onClick={() => { setTime(option.time); setError(""); }}>{option.time}</button>) : <p>Aucun horaire disponible pour ce service.</p>}</div></div>
+            <div className="ambassade-time-picker"><label>Horaires disponibles</label><div>{loadingSlots ? <Loader2 className="animate-spin" /> : availabilityError ? <button type="button" onClick={loadReservations}>Réessayer le chargement des horaires</button> : visibleTimes.length ? visibleTimes.map((option) => <button key={option.time} type="button" className={time === option.time ? "is-active" : ""} onClick={() => { setTime(option.time); setError(""); }}>{option.time}</button>) : <p>Aucun horaire disponible pour ce service.</p>}</div></div>
             {error ? <p className="ambassade-booking__error">{error}</p> : null}
             <button type="button" className="ambassade-booking__continue" onClick={() => time ? setStep(2) : setError("Choisissez un horaire disponible.")}>Continuer</button>
           </> : null}
